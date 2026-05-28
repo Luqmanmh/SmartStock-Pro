@@ -68,7 +68,7 @@ class TransactionDetailInputSerializer(serializers.Serializer):
     count = serializers.IntegerField(min_value=1)
     singular_price = serializers.DecimalField(max_digits=12, decimal_places=2)
     
-class TransactionDetailSerializer(serializers.Serializer):
+class TransactionDetailSerializer(serializers.ModelSerializer):
     product = ProductSerializer(read_only=True)
     
     class Meta:
@@ -76,8 +76,8 @@ class TransactionDetailSerializer(serializers.Serializer):
         fields = ['id', 'transaction_id','count', 'singular_price', 'stock_leftover', 'product_id', 'product']
         
     def get_product(self, model):
-        product = Product.objects.get(id=model.product.id)
-        return product
+        product = Product.objects.get(id=model.product_id)
+        return product.data
 
 # transaction
 class CreateTransactionSerializer(serializers.ModelSerializer):
@@ -109,6 +109,7 @@ class TransactionSerializer(serializers.ModelSerializer):
         model = Transaction
         fields = [
             'id',
+            'transaction_number',
             'transaction_type',
             'transaction_date',
             'destination_warehouse',
@@ -118,11 +119,6 @@ class TransactionSerializer(serializers.ModelSerializer):
         ]
 
     def get_detail_list(self, obj):
-        details = TransactionDetail.objects.filter(
-            transaction_id=obj.id
-        )
+        details = TransactionDetail.objects.filter(transaction=obj)
 
-        return TransactionDetailSerializer(
-            details,
-            many=True
-        ).data
+        return TransactionDetailSerializer(details, many=True, read_only=True).data

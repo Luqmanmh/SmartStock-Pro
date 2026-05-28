@@ -11,6 +11,8 @@ urlpatterns = [
   
   path("category/list", views.CategoryListView.as_view(), name="category list"),
   
+  path("product/list", views.ProductListView.as_view(), name="product list"),
+  
   path("transaction/create", views.CreateInventoryTransactionView.as_view(), name="create transaction"),
   path("transaction/list", views.TransactionListView.as_view(), name="transaction list"),
 ]

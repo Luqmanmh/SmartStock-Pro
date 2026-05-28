@@ -1,192 +1,316 @@
-import random
 from django.core.management.base import BaseCommand
 from django.contrib.auth import get_user_model
-from django.utils import timezone
-from api.models import Warehouse, Category, Supplier, Product, InventoryStock, Transaction, TransactionDetail, AuditLog
+from api.models import (
+    Warehouse,
+    Category,
+    Supplier,
+    Product,
+    InventoryStock,
+    Transaction,
+    TransactionDetail,
+    Notification,
+    SystemErrorLog,
+    AuditLog,
+)
+from decimal import Decimal
+import random
 
 User = get_user_model()
 
+
 class Command(BaseCommand):
-    help = 'Mengisi data dummy komprehensif (seeding) untuk sistem SmartStock Pro'
+    help = "Seed SmartStockPro database with dummy data"
 
-    def handle(self, *args, **options):
-        self.stdout.write(self.style.WARNING('Memulai proses seeding data skala penuh...'))
+    def handle(self, *args, **kwargs):
 
-        # 1. Bersihkan data lama untuk menghindari pelanggaran Unique Constraints / FK Constraints
-        AuditLog.objects.all().delete()
-        InventoryStock.objects.all().delete()
+        self.stdout.write(self.style.WARNING("Clearing old data..."))
+
         TransactionDetail.objects.all().delete()
         Transaction.objects.all().delete()
+        InventoryStock.objects.all().delete()
+        Notification.objects.all().delete()
+        AuditLog.objects.all().delete()
+        SystemErrorLog.objects.all().delete()
         Product.objects.all().delete()
         Supplier.objects.all().delete()
         Category.objects.all().delete()
         User.objects.all().delete()
         Warehouse.objects.all().delete()
 
-        self.stdout.write('Database lama telah dibersihkan secara menyeluruh.')
+        self.stdout.write(self.style.SUCCESS("Old data cleared."))
 
-        # 2. Seed 5 Gudang Utama
+        # =========================================================
+        # WAREHOUSES
+        # =========================================================
         warehouses_data = [
-            {"warehouse_name": "Gudang Utama Jakarta", "city": "Jakarta", "latitude": -6.2088, "longitude": 106.8456},
-            {"warehouse_name": "Gudang Regional Surabaya", "city": "Surabaya", "latitude": -7.2575, "longitude": 112.7521},
-            {"warehouse_name": "Gudang Hub Bandung", "city": "Bandung", "latitude": -6.9175, "longitude": 107.6191},
-            {"warehouse_name": "Gudang Transit Medan", "city": "Medan", "latitude": 3.5952, "longitude": 98.6722},
-            {"warehouse_name": "Gudang Logistik Makassar", "city": "Makassar", "latitude": -5.1477, "longitude": 119.4327},
+            {
+                "warehouse_name": "Gudang Utama Jakarta",
+                "city": "Jakarta",
+                "latitude": -6.20000000,
+                "longitude": 106.81666600,
+            },
+            {
+                "warehouse_name": "Gudang Regional Surabaya",
+                "city": "Surabaya",
+                "latitude": -7.25750000,
+                "longitude": 112.75210000,
+            },
+            {
+                "warehouse_name": "Gudang Hub Bandung",
+                "city": "Bandung",
+                "latitude": -6.91750000,
+                "longitude": 107.61910000,
+            },
+            {
+                "warehouse_name": "Gudang Transit Medan",
+                "city": "Medan",
+                "latitude": 3.59520000,
+                "longitude": 98.67220000,
+            },
+            {
+                "warehouse_name": "Gudang Logistik Makassar",
+                "city": "Makassar",
+                "latitude": -5.14770000,
+                "longitude": 119.43270000,
+            },
         ]
+
         warehouses = []
-        for w_data in warehouses_data:
-            w = Warehouse.objects.create(**w_data)
-            warehouses.append(w)
-        self.stdout.write(self.style.SUCCESS(f'Berhasil membuat {len(warehouses)} objek entitas gudang.'))
+        for data in warehouses_data:
+            warehouses.append(Warehouse.objects.create(**data))
 
-        # 3. Seed Pengguna Global (Tanpa Afiliasi Gudang Fisik)
-        admin_user = User.objects.create_superuser(
-            username='admin_melnn',
-            email='admin@majubersama.com',
-            role='Admin'
-        )
-        admin_user.set_password('password_0')
-        admin_user.save()
-        
-        viewer_user = User.objects.create_user(
-            username='eksekutif_viewer',
-            email='viewer@majubersama.com',
-            role='Viewer'
-        )
-        viewer_user.set_password('password_0')
-        viewer_user.save()
+        self.stdout.write(self.style.SUCCESS("Warehouses seeded."))
 
-        # 4. SPREAD USERS: Iterasi untuk membuat 1 Manager dan 1 Staff di SETIAP Gudang
-        managers_pool = []
-        staff_pool = []
+        # =========================================================
+        # CATEGORIES
+        # =========================================================
+        categories_data = [
+            "Elektronik",
+            "Makanan",
+            "Minuman",
+            "Furniture",
+            "Kesehatan",
+        ]
 
-        for index, wh in enumerate(warehouses, start=1):
-            city_slug = wh.city.lower()
-            
-            # Pembuatan Akun Manager untuk Gudang Terkait
-            manager = User.objects.create_user(
-                username=f'manager_{city_slug}',
-                email=f'manager.{city_slug}@majubersama.com',
-                role='Manager',
-                warehouse_id=wh.id  # Menyimpan nilai ID integer mentah
-            )
-            manager.set_password('password_0') # Enkripsi password hashing Django standar
-            manager.save()
-            managers_pool.append(manager)
+        categories = []
+        for name in categories_data:
+            categories.append(Category.objects.create(category_name=name))
 
-            # Pembuatan Akun Staff Lapangan untuk Gudang Terkait
-            staff = User.objects.create_user(
-                username=f'staff_{city_slug}',
-                email=f'staff.{city_slug}@majubersama.com',
-                role='Staff',
-                warehouse_id=wh.id  # Menyimpan nilai ID integer mentah
-            )
-            staff.set_password('password_0')
-            staff.save()
-            staff_pool.append(staff)
+        self.stdout.write(self.style.SUCCESS("Categories seeded."))
 
-        self.stdout.write(self.style.SUCCESS(
-            f'Berhasil menyebarkan pengguna: Total {User.objects.count()} user dibuat '
-            f'(Termasuk 1 Manager & 1 Staff khusus di masing-masing dari {len(warehouses)} gudang).'
-        ))
-
-        # 5. Seed Kategori Produk
-        categories_name = ['Smartphone', 'Laptop & PC', 'Audio & Speaker', 'Televisi', 'Aksesoris']
-        categories = [Category.objects.create(category_name=name) for name in categories_name]
-
-        # 6. Seed Suppliers
+        # =========================================================
+        # SUPPLIERS
+        # =========================================================
         suppliers_data = [
-            {"supplier_name": "PT Elektronik Maju Jaya", "contact_number": "+6281234567890"},
-            {"supplier_name": "Global Tech Distribution", "contact_number": "+6281987654321"},
-            {"supplier_name": "Sinar Audio Indonesia", "contact_number": "+6285211223344"},
+            ("PT Sumber Makmur", "081234567890"),
+            ("CV Nusantara Jaya", "081298765432"),
+            ("PT Teknologi Hebat", "082112223333"),
+            ("PT Sejahtera Abadi", "085712345678"),
         ]
-        suppliers = [Supplier.objects.create(**s_data) for s_data in suppliers_data]
 
-        # 7. Seed Katalog Master Produk Lengkap
-        products_data = [
-            {"product_name": "iPhone 15 Pro Max 256GB", "sku": "SP-IPH15PM-01", "buy_price": 20000000, "sell_price": 23500000, "minimum_stock": 15, "category_id": categories[0].id, "supplier_id": suppliers[1].id},
-            {"product_name": "Samsung Galaxy S24 Ultra", "sku": "SP-SAMS24U-02", "buy_price": 18000000, "sell_price": 21000000, "minimum_stock": 12, "category_id": categories[0].id, "supplier_id": suppliers[1].id},
-            {"product_name": "ASUS ROG Zephyrus G14", "sku": "LP-ROGZ14-01", "buy_price": 25000000, "sell_price": 28999000, "minimum_stock": 5, "category_id": categories[1].id, "supplier_id": suppliers[0].id},
-            {"product_name": "MacBook Air M3 13-inch", "sku": "LP-MBAIRM3-02", "buy_price": 15500000, "sell_price": 18500000, "minimum_stock": 8, "category_id": categories[1].id, "supplier_id": suppliers[1].id},
-            {"product_name": "Sony WH-1000XM5 Wireless", "sku": "AU-SONYXM5-01", "buy_price": 4500000, "sell_price": 5499000, "minimum_stock": 20, "category_id": categories[2].id, "supplier_id": suppliers[2].id},
-            {"product_name": "LG OLED TV 55 Inch 4K", "sku": "TV-LGOLED55-01", "buy_price": 13000000, "sell_price": 15500000, "minimum_stock": 4, "category_id": categories[3].id, "supplier_id": suppliers[0].id},
-            {"product_name": "Anker PowerBank 20000mAh", "sku": "AK-POW20K-01", "buy_price": 500000, "sell_price": 750000, "minimum_stock": 30, "category_id": categories[4].id, "supplier_id": suppliers[0].id},
-        ]
-        products = [Product.objects.create(**p_data) for p_data in products_data]
-        self.stdout.write(self.style.SUCCESS(f'Berhasil memetakan {len(products)} item ke tabel master produk.'))
-
-        # 8. Seed Inventory Stock (Mendistribusikan Alokasi Awal ke Semua Gudang)
-        for w in warehouses:
-            for p in products:
-                # Menghasilkan angka acak antara 10 sampai 60 unit per lokasi
-                initial_stock = random.randint(10, 60)
-                InventoryStock.objects.create(
-                    warehouse_id=w.id,
-                    product_id=p.id,
-                    current_stock=initial_stock
+        suppliers = []
+        for name, phone in suppliers_data:
+            suppliers.append(
+                Supplier.objects.create(
+                    supplier_name=name,
+                    contact_number=phone,
                 )
-        self.stdout.write(self.style.SUCCESS('Matriks relasi stok riil awal seluruh gudang berhasil diintegrasikan.'))
-
-        # 9. Seed Log Transaksi Multi-Variasi (In, Out, Transfer)
-        self.stdout.write('Membangun riwayat sampel mutasi logistik barang...')
-        
-        # Skenario 1: Stock In Massal oleh Staff Jakarta
-        tx_in = Transaction.objects.create(
-            user=staff_pool[0], # staff_jakarta
-            transaction_type='in',
-            destination_warehouse_id=warehouses[0].id,
-            completion_status=True,
-            transaction_date=timezone.now() - timezone.timedelta(days=5)
-        )
-        for prod in products[:3]:
-            TransactionDetail.objects.create(
-                transaction=tx_in,
-                product_id=prod.id,
-                count=30,
-                singular_price=prod.buy_price,
-                stock_leftover=100
             )
 
-        # Skenario 2: Inter-warehouse Transfer (Dari Jakarta Ke Surabaya) Disetujui Manager Surabaya
-        tx_transfer = Transaction.objects.create(
-            user=managers_pool[1], # manager_surabaya
-            transaction_type='transfer',
-            source_warehouse_id=warehouses[0].id,
-            destination_warehouse_id=warehouses[1].id,
-            completion_status=True,
-            transaction_date=timezone.now() - timezone.timedelta(days=2)
-        )
-        TransactionDetail.objects.create(
-            transaction=tx_transfer,
-            product_id=products[0].id, # iPhone 15
-            count=5,
-            singular_price=products[0].buy_price,
-            stock_leftover=45
+        self.stdout.write(self.style.SUCCESS("Suppliers seeded."))
+
+        # =========================================================
+        # PRODUCTS
+        # =========================================================
+        products_data = [
+            ("SKU-001", "Laptop ASUS ROG"),
+            ("SKU-002", "Mouse Logitech"),
+            ("SKU-003", "Keyboard Mechanical"),
+            ("SKU-004", "Air Mineral"),
+            ("SKU-005", "Kursi Kantor"),
+            ("SKU-006", "Vitamin C"),
+            ("SKU-007", "Monitor Samsung"),
+            ("SKU-008", "Snack Kentang"),
+        ]
+
+        products = []
+
+        for sku, name in products_data:
+            product = Product.objects.create(
+                category=random.choice(categories),
+                supplier=random.choice(suppliers),
+                sku=sku,
+                product_name=name,
+                buy_price=Decimal(random.randint(50000, 5000000)),
+                sell_price=Decimal(random.randint(60000, 6000000)),
+                minimum_stock=random.randint(5, 30),
+            )
+            products.append(product)
+
+        self.stdout.write(self.style.SUCCESS("Products seeded."))
+
+        # =========================================================
+        # USERS
+        # =========================================================
+        admin = User.objects.create_superuser(
+            username="admin",
+            email="admin@smartstockpro.com",
+            password="password123",
+            role=User.RoleChoices.ADMIN,
         )
 
-        # Skenario 3: Stock Out (Barang Keluar/Penjualan) oleh Staff Medan
-        tx_out = Transaction.objects.create(
-            user=staff_pool[3], # staff_medan
-            transaction_type='out',
-            source_warehouse_id=warehouses[3].id,
-            completion_status=True,
-            transaction_date=timezone.now() - timezone.timedelta(hours=12)
-        )
-        TransactionDetail.objects.create(
-            transaction=tx_out,
-            product_id=products[4].id, # Sony Headphones
-            count=12,
-            singular_price=products[4].sell_price,
-            stock_leftover=18
+        manager = User.objects.create_user(
+            username="manager",
+            email="manager@smartstockpro.com",
+            password="password123",
+            role=User.RoleChoices.MANAGER,
+            warehouse_id=warehouses[0],
         )
 
-        self.stdout.write(self.style.SUCCESS('Berhasil merekam rekam jejak aktivitas mutasi inventaris awal.'))
-
-        # 10. Terbitkan Jejak Audit Keamanan Sistem
-        AuditLog.objects.create(
-            user=admin_user,
-            action="FULL_COMPREHENSIVE_DATABASE_SEEDING_COMPLETED",
-            ip_address="127.0.0.1"
+        staff1 = User.objects.create_user(
+            username="staffjakarta",
+            email="staffjakarta@smartstockpro.com",
+            password="password123",
+            role=User.RoleChoices.STAFF,
+            warehouse_id=warehouses[0],
         )
 
-        self.stdout.write(self.style.SUCCESS('=== SYSTEM SMARTSTOCK PRO SEEDING SELESAI ==='))
+        staff2 = User.objects.create_user(
+            username="staffbandung",
+            email="staffbandung@smartstockpro.com",
+            password="password123",
+            role=User.RoleChoices.STAFF,
+            warehouse_id=warehouses[2],
+        )
+
+        viewer = User.objects.create_user(
+            username="viewer",
+            email="viewer@smartstockpro.com",
+            password="password123",
+            role=User.RoleChoices.VIEWER,
+        )
+
+        users = [admin, manager, staff1, staff2, viewer]
+
+        self.stdout.write(self.style.SUCCESS("Users seeded."))
+
+        # =========================================================
+        # INVENTORY STOCK
+        # =========================================================
+        for warehouse in warehouses:
+            for product in products:
+                InventoryStock.objects.create(
+                    warehouse=warehouse,
+                    product=product,
+                    current_stock=random.randint(10, 200),
+                )
+
+        self.stdout.write(self.style.SUCCESS("Inventory stocks seeded."))
+
+        # =========================================================
+        # TRANSACTIONS
+        # =========================================================
+        transactions = []
+
+        for i in range(10):
+
+            transaction_type = random.choice(
+                [
+                    Transaction.TransactionType.IN,
+                    Transaction.TransactionType.OUT,
+                    Transaction.TransactionType.TRANSFER,
+                ]
+            )
+
+            source = random.choice(warehouses)
+            destination = random.choice(warehouses)
+
+            transaction = Transaction.objects.create(
+                user=random.choice(users),
+                transaction_type=transaction_type,
+                source_warehouse=source,
+                destination_warehouse=destination,
+                completion_status=random.choice([True, False]),
+            )
+
+            transactions.append(transaction)
+
+            selected_products = random.sample(products, random.randint(1, 3))
+
+            for product in selected_products:
+                qty = random.randint(1, 20)
+
+                TransactionDetail.objects.create(
+                    transaction=transaction,
+                    product=product,
+                    count=qty,
+                    singular_price=product.sell_price,
+                    stock_leftover=random.randint(0, 100),
+                )
+
+        self.stdout.write(self.style.SUCCESS("Transactions seeded."))
+
+        # =========================================================
+        # NOTIFICATIONS
+        # =========================================================
+        for user in users:
+            Notification.objects.create(
+                user=user,
+                title="Welcome to SmartStock Pro",
+                message=f"Hello {user.username}, your account has been created successfully.",
+                notification_type=Notification.NotificationType.SUCCESS,
+            )
+
+            Notification.objects.create(
+                user=user,
+                title="Low Stock Warning",
+                message="Some products are reaching minimum stock.",
+                notification_type=Notification.NotificationType.WARNING,
+            )
+
+        self.stdout.write(self.style.SUCCESS("Notifications seeded."))
+
+        # =========================================================
+        # AUDIT LOGS
+        # =========================================================
+        actions = [
+            "Logged in",
+            "Created Product",
+            "Updated Inventory",
+            "Transferred Stock",
+            "Generated Report",
+        ]
+
+        for _ in range(20):
+            AuditLog.objects.create(
+                user=random.choice(users),
+                action=random.choice(actions),
+                ip_address="127.0.0.1",
+            )
+
+        self.stdout.write(self.style.SUCCESS("Audit logs seeded."))
+
+        # =========================================================
+        # SYSTEM ERROR LOGS
+        # =========================================================
+        SystemErrorLog.objects.create(
+            severity=SystemErrorLog.SeverityChoices.INFO,
+            message="System initialized successfully.",
+        )
+
+        SystemErrorLog.objects.create(
+            severity=SystemErrorLog.SeverityChoices.WARNING,
+            message="Redis connection unstable.",
+        )
+
+        SystemErrorLog.objects.create(
+            severity=SystemErrorLog.SeverityChoices.CRITICAL,
+            message="Database timeout detected.",
+            stack_trace="Traceback example...",
+        )
+
+        self.stdout.write(self.style.SUCCESS("System error logs seeded."))
+
+        self.stdout.write(
+            self.style.SUCCESS("SmartStockPro database seeded successfully!")
+        )

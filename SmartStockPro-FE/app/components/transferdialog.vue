@@ -40,7 +40,7 @@ const submitTransaction = async () => {
       method: 'POST',
       body: payload
     })
-    alert('Sukses!')
+    alert('Transfer dibuat')
     emit('close') // Tutup dialog terpusat Anda
   } catch (err) {
     alert(err.response._data.error || 'Gagal menyimpan transaksi')
@@ -85,11 +85,11 @@ const submitTransaction = async () => {
           <div>
             <p>Order</p>
             <v-number-input :reverse="false" controlVariant="stacked" :hideInput="false" inset hide-details
-              variant="outlined" density="comfortable" v-model="order"></v-number-input>
+              variant="outlined" density="comfortable" v-model="order" :min="0"></v-number-input>
             <p v-if="order < 0" class="text-red text-sm">*no less than 0</p>
             <p v-if="order > props.item?.current_stock && type === 'out'" class="text-red text-sm">*more than Stock</p>
           </div>
-          <div class="d-flex flex-column justify-center">
+          <div v-if="type == 'out'" class="d-flex flex-column justify-center">
             <p>Stock</p>
             <p class=" text-lg text-center py-2">/ {{ props.item?.current_stock }}</p>
           </div>
@@ -102,14 +102,14 @@ const submitTransaction = async () => {
       <div v-if="type === 'transfer'">
         <p>Destinantion Warehouse</p>
         <v-autocomplete clearable :items="props.warehouse_list" v-model="warehouse_pick" :item-title="item => item ? `${item.warehouse_name} - ${item.city} ` : ''"
-          item-value="id" variant="outlined" placeholder="Pilih Gudang"></v-autocomplete>
+          item-value="id" variant="outlined" placeholder="Pilih Gudang" density="comfortable"></v-autocomplete>
       </div>
 
       <div class="flex gap-4 justify-end">
         <v-btn @click="emit('close')">Cancel</v-btn>
         <v-btn
         @click.prevent="submitTransaction()"
-        :disabled="order < 0 || (order > props.item?.current_stock && type === 'out') || (!destination_warehouse && type === 'transfer') || (authStore.warehouseid === destination_warehouse)"
+        :disabled="order < 0 || (order > props.item?.current_stock && type === 'out') || (!warehouse_pick && type === 'transfer') || (authStore.warehouseid == warehouse_pick)"
         color="primary"
         >Process Transaction</v-btn>
       </div>

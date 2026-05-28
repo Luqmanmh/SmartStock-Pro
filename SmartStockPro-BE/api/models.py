@@ -102,6 +102,7 @@ class Transaction(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="transactions"
     )
+    transaction_number = models.CharField(max_length=100, unique=True, null=True, blank=True)
     transaction_type = models.CharField(max_length=20, choices=TransactionType.choices)
     source_warehouse = models.ForeignKey(
         Warehouse,

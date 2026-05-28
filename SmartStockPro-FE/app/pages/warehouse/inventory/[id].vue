@@ -1,6 +1,12 @@
 <script setup>
 import Stockchip from '~/components/stockchip.vue'
+import { useAuthStore } from '~/stores/auth';
+const useAuth = useAuthStore()
+const route = useRoute()
 
+useHead({
+  title: 'Manage Warehouse Inventory'
+})
 definePageMeta({
   middleware: 'authmid',
   role: ['staff', 'manager']
@@ -12,11 +18,14 @@ const query = ref({
   query: '',
   category_list: []
 })
+
 const page = ref(1)
-const page_len = ref(20)
+const page_len = ref(10)
 const item_list = ref([])
 const transferDialog = ref([])
+const single_transfer = ref(false)
 const warehouse_list = ref([])
+
 
 const headerItem = [
   { title: "SKU ID", key: "product.sku", align: "center" },
@@ -61,7 +70,9 @@ const fetchWarehouseList = async () => {
   try {
     isloading.value = true
     warehouse_list.value = await api('warehouse/list', {
-      method: 'GET'
+      method: 'GET', query: {
+        ware_id: useAuth.warehouseid
+      }
     })
   } catch (err) {
     console.log('error getting items', err)
@@ -74,10 +85,6 @@ const fetchWarehouseList = async () => {
   }
 }
 
-const handlePagin = async (new_page) => {
-  page.value = new_page
-  await fetchItemList()
-}
 
 const handleQuerying = async (data) => {
   query.value.query = data.query
@@ -86,7 +93,10 @@ const handleQuerying = async (data) => {
 }
 
 const handleCloseTransfer = async (id) => {
-  transferDialog.value[id] = false
+  if (id){
+    transferDialog.value[id] = false
+  }
+  single_transfer.value = false
   await fetchItemList()
 }
 
@@ -102,6 +112,12 @@ onMounted(async () => {
 
 <template>
   <div class="p-10 flex flex-col gap-8" id="main-container">
+    <div v-if="useAuth.role?.toLowerCase() === 'admin'" class="flex gap-2">
+      <nuxt-link :to="`/warehouse/inventory/${useAuth.warehouseid}`" class="p-1.5 rounded rounded-2"
+        :class="route.path.includes('inventory') ? 'bg-c-tertiary text-white' : 'bg-white hover:border hover:border-c-tertiary hover:text-c-tertiary'">Inventory</nuxt-link>
+      <nuxt-link :to="`/warehouse/transfer/${useAuth.warehouseid}`" class="p-1.5 rounded rounded-2"
+        :class="route.path.includes('transfer') ? 'bg-c-tertiary text-white' : 'bg-white hover:border hover:border-c-tertiary hover:text-c-tertiary!'">Transfer</nuxt-link>
+    </div>
     <div class="flex flex-col md:flex-row justify-between gap-5">
       <div>
         <h1 class="text-3xl font-semibold">Inventory Control</h1>
@@ -118,6 +134,14 @@ onMounted(async () => {
     </div>
     <div>
       <Itemsearch @querys="handleQuerying" />
+    </div>
+    <div class="flex justify-end gap-4">
+      <v-btn variant="outlined" prepend-icon="mdi mdi-swap-horizontal" 
+      color="tertiary" @click="single_transfer = !single_transfer">Bulk Add/Remove/Transfer</v-btn>
+
+      <v-dialog v-model="single_transfer">
+        <Transferdialogbulk :item_count="item_list.pagin.total_items" :warehouse_list="warehouse_list" @close="handleCloseTransfer(null)" />
+      </v-dialog>
     </div>
     <div>
       <v-data-table :headers="headerItem" :items="item_list.data" class="shadow-lg border rounded">
@@ -143,15 +167,9 @@ onMounted(async () => {
         </template>
         <template #bottom>
           <div class="border-t flex justify-center gap-5 py-3">
-            <div>
-              <v-btn icon="mdi mdi-chevron-left" class="rounded-lg" variant="flat" @click="handlePagin(page - 1)" :disabled="page == 1"></v-btn>
-            </div>
-            <div class=" flex justify-center text-center items-center">
-              <p>{{ page }}</p>
-            </div>
-            <div>
-              <v-btn icon="mdi mdi-chevron-right"class="rounded-lg" variant="flat" @click="handlePagin(page + 1)" :disabled="page == item_list.pagin?.total_pages"></v-btn>
-            </div>
+            <v-pagination :length="item_list.pagin?.total_pages" active-color="tertiary" v-model="page"
+              :total-visible="5" @update:model-value="fetchItemList()">
+            </v-pagination>
           </div>
         </template>
 

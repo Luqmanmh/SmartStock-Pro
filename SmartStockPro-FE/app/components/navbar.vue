@@ -22,11 +22,11 @@ const handleLogout = async () => {
           </nuxt-link>
         </div>
 
-        <div v-if="useAuth.role.toLowerCase() === 'staff' | useAuth.role.toLowerCase() === 'manager'" class="flex gap-2">
-          <nuxt-link :to="`/warehouse/inventory/${useAuth.warehouseid}`" class="p-1.5 rounded rounded-2"
-            :class="route.path.includes('inventory') ? 'bg-c-tertiary text-white' : 'bg-white hover:border hover:border-c-tertiary hover:text-c-tertiary'">Inventory</nuxt-link>
-          <nuxt-link :to="`/warehouse/transfer/${useAuth.warehouseid}`" class="p-1.5 rounded rounded-2"
-            :class="route.path.includes('transfer') ? 'bg-c-tertiary text-white' : 'bg-white hover:border hover:border-c-tertiary hover:text-c-tertiary!'">Transfer</nuxt-link>
+        <div v-if="useAuth.role?.toLowerCase() === 'staff' | useAuth.role?.toLowerCase() === 'manager'" class="flex gap-2">
+          <nuxt-link :to="`/warehouse/inventory/${useAuth.warehouseid}`" class="p-1 rounded rounded-2"
+            :class="route.path.includes('inventory') ? 'bg-c-tertiary text-white border border-c-tertiary' : 'bg-white hover:border hover:border-c-tertiary hover:text-c-tertiary'">Inventory</nuxt-link>
+          <nuxt-link :to="`/warehouse/transfer/${useAuth.warehouseid}`" class="p-1 rounded rounded-2"
+            :class="route.path.includes('transfer') ? 'bg-c-tertiary text-white border border-c-tertiary' : 'bg-white hover:border hover:border-c-tertiary hover:text-c-tertiary!'">Transfer</nuxt-link>
         </div>
       </div>
 
